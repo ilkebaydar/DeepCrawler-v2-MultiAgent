@@ -1,0 +1,15 @@
+# Python bytecode cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment folders
+.env
+venv/
+env/
+ENV/
+
+# Distribution and packaging
+dist/
+build/
+*.egg-info/

@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeepCrawler Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel-soft: #1f2937;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --ok: #22c55e;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 320px 1fr 360px;
+      gap: 14px;
+      padding: 14px;
+      height: 100vh;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow: auto;
+    }
+
+    .section-title {
+      margin: 0 0 10px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat {
+      background: var(--panel-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .stat .label { color: var(--muted); font-size: 12px; }
+    .stat .value { font-size: 20px; font-weight: 700; margin-top: 6px; }
+
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    input {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      padding: 10px;
+      border-radius: 8px;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--accent);
+      color: #04212e;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button.warn { background: var(--warn); color: #171717; }
+    button.danger { background: var(--danger); color: #fff; }
+    button.small { padding: 7px 8px; font-size: 12px; }
+    button:disabled { opacity: 0.5; cursor: default; }
+
+    .main {
+      display: grid;
+      grid-template-rows: auto 1fr 1fr;
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--panel-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      cursor: pointer;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card h4 { margin: 0 0 6px; font-size: 14px; }
+    .meta { color: var(--muted); font-size: 12px; margin: 4px 0; }
+    .actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 999px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      margin-right: 6px;
+    }
+    .badge.running { color: #0a0; border-color: #14532d; background: #052e16; }
+    .badge.paused { color: #f59e0b; border-color: #78350f; background: #451a03; }
+    .badge.stopped, .badge.completed { color: #94a3b8; border-color: #334155; background: #1e293b; }
+    .badge.backpressure { color: #fff; border-color: #7f1d1d; background: #7f1d1d; }
+
+    .terminal-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .terminal {
+      margin-top: 10px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      height: calc(100% - 46px);
+      overflow: auto;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .autocomplete-box {
+      border: 1px solid var(--border);
+      background: #0b1220;
+      border-radius: 8px;
+      margin-top: 6px;
+      overflow: hidden;
+      display: none;
+    }
+    .autocomplete-item {
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: 13px;
+      border-top: 1px solid #1e293b;
+    }
+    .autocomplete-item:first-child { border-top: 0; }
+    .autocomplete-item:hover { background: #1e293b; }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.75);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .overlay.open { display: flex; }
+    .overlay-panel {
+      width: min(1100px, 100%);
+      height: min(75vh, 760px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 0;
+    }
+    .overlay-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .overlay-results {
+      overflow: auto;
+      padding: 10px 14px;
+    }
+    .result {
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-soft);
+      margin-bottom: 8px;
+    }
+    .result-url { font-weight: 700; color: #7dd3fc; word-break: break-all; }
+    .overlay-foot {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .muted { color: var(--muted); }
+    .error { color: #fca5a5; font-size: 12px; margin-top: 8px; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel">
+      <h2 class="section-title">Start Crawler</h2>
+      <form id="spawnForm">
+        <div class="form-group">
+          <label for="url">Origin URL</label>
+          <input id="url" name="url" placeholder="https://example.com" required>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="depth">Max Depth</label>
+            <input id="depth" name="depth" type="number" min="0" value="1" required>
+          </div>
+          <div class="form-group">
+            <label for="hitRate">Hit Rate (req/s)</label>
+            <input id="hitRate" name="hitRate" type="number" min="0.1" step="0.1" value="1.0" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="queueSize">Queue Size</label>
+          <input id="queueSize" name="queueSize" type="number" min="10" value="500" required>
+        </div>
+        <button type="submit">Spawn Crawler</button>
+        <div id="spawnError" class="error"></div>
+      </form>
+
+      <hr style="border-color:#334155; margin:16px 0;">
+
+      <h2 class="section-title">Search Index</h2>
+      <form id="searchForm">
+        <div class="form-group">
+          <label for="searchInput">Query</label>
+          <input id="searchInput" name="q" placeholder="Search words..." autocomplete="off" required>
+          <div id="autocomplete" class="autocomplete-box"></div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="offset">Offset</label>
+            <input id="offset" name="offset" type="number" min="0" value="0">
+          </div>
+          <div class="form-group">
+            <label for="limit">Limit</label>
+            <input id="limit" name="limit" type="number" min="1" max="100" value="20">
+          </div>
+        </div>
+        <button type="submit">Open Search Results</button>
+      </form>
+    </aside>
+
+    <main class="main">
+      <section class="panel">
+        <div class="stats">
+          <div class="stat">
+            <div class="label">Indexed Words</div>
+            <div class="value" id="statWords">0</div>
+          </div>
+          <div class="stat">
+            <div class="label">Active Jobs</div>
+            <div class="value" id="statActive">0</div>
+          </div>
+          <div class="stat">
+            <div class="label">Total History</div>
+            <div class="value" id="statHistory">0</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3 class="section-title">Running Now</h3>
+        <div id="runningGrid" class="grid"></div>
+      </section>
+
+      <section class="panel">
+        <h3 class="section-title">Historical Records</h3>
+        <div id="historyGrid" class="grid"></div>
+      </section>
+    </main>
+
+    <aside class="panel">
+      <div class="terminal-header">
+        <h3 class="section-title" style="margin:0;">Terminal Panel</h3>
+        <span id="terminalJob" class="muted">No job selected</span>
+      </div>
+      <div id="terminalOutput" class="terminal">Click a job card to load its latest 50 events.</div>
+    </aside>
+  </div>
+
+  <div id="searchOverlay" class="overlay">
+    <div class="overlay-panel">
+      <div class="overlay-head">
+        <div>
+          <strong>Search Results</strong>
+          <div id="searchMeta" class="muted"></div>
+        </div>
+        <button id="closeOverlay" class="secondary">Close</button>
+      </div>
+      <div id="searchResults" class="overlay-results"></div>
+      <div class="overlay-foot">
+        <span id="pageInfo" class="muted">Page 1</span>
+        <div>
+          <button id="prevBtn" class="secondary">Previous</button>
+          <button id="nextBtn" class="secondary">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      selectedJobId: null,
+      search: { q: "", offset: 0, limit: 20, lastCount: 0 },
+      autocompleteTimer: null
+    };
+
+    const runningGrid = document.getElementById("runningGrid");
+    const historyGrid = document.getElementById("historyGrid");
+    const terminalOutput = document.getElementById("terminalOutput");
+    const terminalJob = document.getElementById("terminalJob");
+    const spawnError = document.getElementById("spawnError");
+
+    const searchOverlay = document.getElementById("searchOverlay");
+    const searchResults = document.getElementById("searchResults");
+    const searchMeta = document.getElementById("searchMeta");
+    const pageInfo = document.getElementById("pageInfo");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    async function apiRequest(path, options = {}) {
+      const response = await fetch(path, {
+        headers: { "Content-Type": "application/json" },
+        ...options
+      });
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json") ? await response.json() : null;
+      if (!response.ok) {
+        const message = data && data.error ? data.error : "Request failed";
+        throw new Error(message);
+      }
+      return data;
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    async function pollDashboard() {
+      try {
+        const data = await apiRequest("/api/dashboard");
+        renderStats(data.stats || {});
+        renderRunning(data.running || []);
+        renderHistory(data.history || {});
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderStats(stats) {
+      document.getElementById("statWords").textContent = stats.indexed_words || 0;
+      document.getElementById("statActive").textContent = stats.active_jobs || 0;
+      document.getElementById("statHistory").textContent = stats.total_history || 0;
+    }
+
+    function renderRunning(items) {
+      if (!items.length) {
+        runningGrid.innerHTML = '<div class="muted">No active jobs.</div>';
+        return;
+      }
+
+      runningGrid.innerHTML = items.map((item) => {
+        const ratio = item.queue_size > 0 ? item.queue_depth / item.queue_size : 0;
+        const backPressure = ratio >= 0.8 ? '<span class="badge backpressure">BACK PRESSURE</span>' : "";
+        return `
+          <article class="card" data-job-id="${escapeHtml(item.crawler_id)}">
+            <h4>${escapeHtml(item.origin_url)}</h4>
+            <div class="meta">
+              <span class="badge ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
+              ${backPressure}
+            </div>
+            <div class="meta">Processed: ${item.processed || 0}</div>
+            <div class="meta">Words: ${item.words || 0}</div>
+            <div class="meta">Queue: ${item.queue_depth || 0} / ${item.queue_size || 0}</div>
+            <div class="actions">
+              <button class="small secondary" data-action="pause" data-id="${escapeHtml(item.crawler_id)}">Pause</button>
+              <button class="small warn" data-action="resume" data-id="${escapeHtml(item.crawler_id)}">Resume</button>
+              <button class="small danger" data-action="stop" data-id="${escapeHtml(item.crawler_id)}">Stop</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderHistory(history) {
+      const entries = Object.entries(history);
+      if (!entries.length) {
+        historyGrid.innerHTML = '<div class="muted">No historical records yet.</div>';
+        return;
+      }
+
+      historyGrid.innerHTML = entries.map(([id, item]) => `
+        <article class="card" data-job-id="${escapeHtml(id)}">
+          <h4>${escapeHtml(item.origin_url || "Unknown origin")}</h4>
+          <div class="meta"><span class="badge ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></div>
+          <div class="meta">Processed: ${item.processed || 0}</div>
+          <div class="meta">Words: ${item.words || 0}</div>
+          <div class="actions">
+            <button class="small warn" data-action="resume" data-id="${escapeHtml(id)}">Resume</button>
+            <button class="small secondary" data-action="download" data-id="${escapeHtml(id)}">Download</button>
+            <button class="small danger" data-action="delete" data-id="${escapeHtml(id)}">Delete</button>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    async function loadTerminal(jobId) {
+      state.selectedJobId = jobId;
+      terminalJob.textContent = jobId;
+      try {
+        const data = await apiRequest(`/api/logs/${encodeURIComponent(jobId)}`);
+        const events = Array.isArray(data.events) ? data.events.slice(-50) : [];
+        terminalOutput.textContent = events.length ? events.join("\n") : "No events for this job.";
+      } catch (err) {
+        terminalOutput.textContent = `Failed to load events: ${err.message}`;
+      }
+    }
+
+    async function triggerAction(action, id) {
+      try {
+        if (action === "pause") await apiRequest(`/api/pause/${encodeURIComponent(id)}`, { method: "POST" });
+        if (action === "resume") await apiRequest(`/api/resume/${encodeURIComponent(id)}`, { method: "POST" });
+        if (action === "stop") await apiRequest(`/api/stop/${encodeURIComponent(id)}`, { method: "POST" });
+        if (action === "delete") await apiRequest(`/api/logs/${encodeURIComponent(id)}`, { method: "DELETE" });
+        if (action === "download") window.location.href = `/api/download/${encodeURIComponent(id)}`;
+        await pollDashboard();
+        if (state.selectedJobId === id && action !== "delete") await loadTerminal(id);
+        if (state.selectedJobId === id && action === "delete") {
+          state.selectedJobId = null;
+          terminalJob.textContent = "No job selected";
+          terminalOutput.textContent = "Click a job card to load its latest 50 events.";
+        }
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    document.getElementById("spawnForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      spawnError.textContent = "";
+
+      const payload = {
+        url: document.getElementById("url").value.trim(),
+        depth: Number(document.getElementById("depth").value),
+        hit_rate: Number(document.getElementById("hitRate").value),
+        queue_size: Number(document.getElementById("queueSize").value)
+      };
+
+      try {
+        const data = await apiRequest("/api/spawn", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        document.getElementById("spawnForm").reset();
+        document.getElementById("depth").value = "1";
+        document.getElementById("hitRate").value = "1.0";
+        document.getElementById("queueSize").value = "500";
+        await pollDashboard();
+        if (data && data.crawler_id) await loadTerminal(data.crawler_id);
+      } catch (err) {
+        spawnError.textContent = err.message;
+      }
+    });
+
+    async function runSearch() {
+      const q = document.getElementById("searchInput").value.trim();
+      const offset = Number(document.getElementById("offset").value || 0);
+      const limit = Number(document.getElementById("limit").value || 20);
+      state.search = { q, offset, limit, lastCount: 0 };
+      await fetchSearchPage();
+      searchOverlay.classList.add("open");
+    }
+
+    async function fetchSearchPage() {
+      const params = new URLSearchParams({
+        q: state.search.q,
+        offset: String(state.search.offset),
+        limit: String(state.search.limit)
+      });
+      try {
+        const data = await apiRequest(`/api/search?${params.toString()}`);
+        state.search.lastCount = Number(data.count || 0);
+        renderSearchResults(data.results || []);
+      } catch (err) {
+        renderSearchResults([], err.message);
+      }
+    }
+
+    function renderSearchResults(results, errorMessage = "") {
+      if (errorMessage) {
+        searchResults.innerHTML = `<div class="error">${escapeHtml(errorMessage)}</div>`;
+      } else if (!results.length) {
+        searchResults.innerHTML = '<div class="muted">No results found for this page.</div>';
+      } else {
+        searchResults.innerHTML = results.map((item) => `
+          <article class="result">
+            <div class="result-url">${escapeHtml(item.url)}</div>
+            <div class="meta">Origin: ${escapeHtml(item.origin)}</div>
+            <div class="meta">Depth: ${item.depth} | Frequency: ${item.frequency}</div>
+          </article>
+        `).join("");
+      }
+
+      const page = Math.floor(state.search.offset / state.search.limit) + 1;
+      pageInfo.textContent = `Page ${page}`;
+      searchMeta.textContent = `About ${state.search.lastCount} Results (${state.search.q})`;
+      prevBtn.disabled = state.search.offset <= 0;
+      nextBtn.disabled = state.search.lastCount < state.search.limit;
+    }
+
+    document.getElementById("searchForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      await runSearch();
+    });
+
+    prevBtn.addEventListener("click", async () => {
+      state.search.offset = Math.max(0, state.search.offset - state.search.limit);
+      document.getElementById("offset").value = String(state.search.offset);
+      await fetchSearchPage();
+    });
+
+    nextBtn.addEventListener("click", async () => {
+      state.search.offset += state.search.limit;
+      document.getElementById("offset").value = String(state.search.offset);
+      await fetchSearchPage();
+    });
+
+    document.getElementById("closeOverlay").addEventListener("click", () => {
+      searchOverlay.classList.remove("open");
+    });
+
+    searchOverlay.addEventListener("click", (event) => {
+      if (event.target === searchOverlay) {
+        searchOverlay.classList.remove("open");
+      }
+    });
+
+    document.body.addEventListener("click", async (event) => {
+      const actionButton = event.target.closest("button[data-action]");
+      if (actionButton) {
+        event.preventDefault();
+        const action = actionButton.dataset.action;
+        const id = actionButton.dataset.id;
+        if (!action || !id) return;
+        if (action === "stop" && !confirm("Stop this crawler job?")) return;
+        if (action === "delete" && !confirm("Delete this crawler record?")) return;
+        await triggerAction(action, id);
+        return;
+      }
+
+      const card = event.target.closest(".card[data-job-id]");
+      if (card && card.dataset.jobId) {
+        await loadTerminal(card.dataset.jobId);
+      }
+    });
+
+    const autocompleteBox = document.getElementById("autocomplete");
+    const searchInput = document.getElementById("searchInput");
+
+    searchInput.addEventListener("input", () => {
+      clearTimeout(state.autocompleteTimer);
+      const value = searchInput.value.trim();
+      if (!value) {
+        autocompleteBox.style.display = "none";
+        autocompleteBox.innerHTML = "";
+        return;
+      }
+
+      state.autocompleteTimer = setTimeout(async () => {
+        try {
+          const data = await apiRequest(`/api/autocomplete?q=${encodeURIComponent(value)}`);
+          const suggestions = data.suggestions || [];
+          if (!suggestions.length) {
+            autocompleteBox.style.display = "none";
+            autocompleteBox.innerHTML = "";
+            return;
+          }
+          autocompleteBox.innerHTML = suggestions.map((item) =>
+            `<div class="autocomplete-item" data-word="${escapeHtml(item)}">${escapeHtml(item)}</div>`
+          ).join("");
+          autocompleteBox.style.display = "block";
+        } catch (err) {
+          autocompleteBox.style.display = "none";
+        }
+      }, 200);
+    });
+
+    autocompleteBox.addEventListener("click", (event) => {
+      const item = event.target.closest(".autocomplete-item");
+      if (!item || !item.dataset.word) return;
+      searchInput.value = item.dataset.word;
+      autocompleteBox.style.display = "none";
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!autocompleteBox.contains(event.target) && event.target !== searchInput) {
+        autocompleteBox.style.display = "none";
+      }
+    });
+
+    pollDashboard();
+    setInterval(pollDashboard, 2000);
+    setInterval(() => {
+      if (state.selectedJobId) loadTerminal(state.selectedJobId);
+    }, 2000);
+  </script>
+</body>
+</html>
